@@ -108,8 +108,17 @@ module SmartListing
         end
       else
         # let's sort by all attributes
-        #
-        @collection = @collection.order(sort_keys.collect{|s| "#{s[1]} #{@sort[s[0]]}" if @sort[s[0]]}.compact) if @sort && !@sort.empty?
+        # Fixed for Rails 6.1+ - wrap table.column names in Arel.sql()
+        if @sort && !@sort.empty?
+          order_clauses = sort_keys.collect do |s|
+            if @sort[s[0]]
+              direction = @sort[s[0]].to_s.strip
+              clause = direction.present? ? "#{s[1]} #{direction}" : s[1].to_s
+              s[1].to_s.include?('.') ? Arel.sql(clause) : clause
+            end
+          end.compact
+          @collection = @collection.order(order_clauses)
+        end
 
         if @options[:paginate] && @per_page > 0
           @collection = @collection.page(@page).per(@per_page)
